@@ -10,12 +10,13 @@
     const canvas = el("board");
     const widget = document.querySelector("polli-connect");
     const PILOTS = [
-        { id: "p1", name: "Maverick" },
-        { id: "p2", name: "Cautious" },
-        { id: "p3", name: "Bolt" },
-        { id: "p4", name: "Nova" },
+        { id: "p1", name: "Maverick", model: "deepseek/deepseek-v4-flash", persona: "maverick" },
+        { id: "p2", name: "Cautious", model: "openai/gpt-5.3-codex", persona: "cautious" },
+        { id: "p3", name: "Bolt", model: "z-ai/glm-5.3-flash", persona: "bolt" },
+        { id: "p4", name: "Nova", model: "nvidia/nemotron-3.5-lightning", persona: "nova" },
     ];
-    const MODEL = "deepseek/deepseek-v4-flash";
+
+    const shortModel = (m) => String(m || "").split("/").pop();
 
     let state = null;
     let running = false;
@@ -27,12 +28,12 @@
 
     function newGame() {
         const n = Number(el("pilots").value);
-        const bots = PILOTS.slice(0, n).map((p) => ({ id: p.id, name: p.name, model: MODEL }));
+        const bots = PILOTS.slice(0, n).map((p) => ({ id: p.id, name: p.name, model: p.model, persona: p.persona }));
         state = Engine.createGame({ cols: 7, rows: 7, seed: (Date.now() % 2147483647) >>> 0, bots });
         running = false;
         el("start").textContent = "Start";
         renderAll();
-        setStatus(key() ? "Ready — press Start and the models play." : "No key connected: pilots will use the engine's built-in pathfinding.");
+        setStatus(key() ? "Ready — four different models, four different strategies. Press Start." : "No key connected: pilots use a weak random fallback. Connect to let the models play.");
     }
 
     function setStatus(t) {
@@ -54,7 +55,7 @@
             name.textContent = b.name + (state.winner === b.id ? " 🏁" : "");
             const meta = document.createElement("span");
             meta.className = "pmeta";
-            meta.textContent = (b.alive ? "(" + b.x + "," + b.y + ") · " + b.steps + " steps" : "destroyed");
+            meta.textContent = (b.alive ? "(" + b.x + "," + b.y + ") · " + b.steps + " steps · " + shortModel(b.model) : "destroyed");
             const why = document.createElement("div");
             why.className = "pwhy";
             why.textContent = b.lastReason || "";
@@ -84,7 +85,7 @@
         for (const b of Engine.aliveBots(state)) {
             const legal = Engine.legalMoves(state, b.id);
             if (!legal.length) continue;
-            const picked = await Ai.chooseMove(state, b.id, legal, { apiKey: key(), model: MODEL });
+            const picked = await Ai.chooseMove(state, b.id, legal, { apiKey: key(), model: b.model, persona: b.persona });
             moves[b.id] = picked.move;
             b.lastReason = picked.reason;
             renderAll();
@@ -118,7 +119,7 @@
         running = !running;
         el("start").textContent = running ? "Pause" : "Start";
         if (running) {
-            setStatus(key() ? "Models are playing." : "Playing with the engine's pathfinding (no key connected).");
+            setStatus(key() ? "Four different models are playing." : "Playing with the weak random fallback (no key connected).");
             loop();
         }
     });

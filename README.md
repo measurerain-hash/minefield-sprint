@@ -16,13 +16,28 @@ collisions, mine strikes, the winner.
 2. For each pilot the page sends one chat completion to `gen.pollinations.ai` containing the
    board as text, the flag position, and that legal-move list. The pilot must answer with
    `{"move":"left|right|up|down","reason":"…"}`.
-3. The reply is validated in code. An illegal or malformed move is discarded and a
-   deterministic in-code heuristic (shortest safe path to the flag) is used instead — a
-   hallway model slows the race down, it never stalls it.
+3. The reply is validated in code. An illegal or malformed move, or a failed model call,
+   falls back to a **random legal move** — deliberately weak, so a connected model should
+   beat it. The AI changes the outcome instead of being matched by a built-in solver.
 4. The engine resolves the turn: walls block, two bots aiming at the same cell both stay,
    a mine destroys, and reaching the flag wins. The verdict is computed in code.
 
 So the models are the players and the code is the referee.
+
+## Four pilots, four models, four strategies
+
+The same board is shown to every pilot, but each one gets its own free model and its own
+system prompt, so they disagree about the best move:
+
+| Pilot | Model | Strategy |
+|---|---|---|
+| Maverick | `deepseek/deepseek-v4-flash` | shortest path, accepts mine risk |
+| Cautious | `openai/gpt-5.3-codex` | avoids mines, takes safe detours |
+| Bolt | `z-ai/glm-5.3-flash` | sprints straight for the flag |
+| Nova | `nvidia/nemotron-3.5-lightning` | reads rivals, avoids head-on collisions |
+
+Without a connected key the pilots fall back to random legal moves, so the board still
+runs — but the race is much dumber than when the models play.
 
 ## What is measured in code (not in the model)
 
@@ -34,7 +49,9 @@ So the models are the players and the code is the referee.
 - simultaneous collisions make both bots stay;
 - a mine destroys and does not move the bot;
 - reaching the flag wins and ends the game; the game is over with no bots alive;
-- the heuristic moves toward the flag and avoids a visible mine even when it is shorter.
+- the heuristic moves toward the flag and avoids a visible mine even when it is shorter;
+- the weak fallback only ever returns a legal move (and `null` when there is none);
+- each pilot's persona produces a different system prompt.
 
 ```bash
 node --test test/engine.test.js test/ai.test.js
@@ -54,5 +71,5 @@ python3 -m http.server 8080
 # open http://localhost:8080
 ```
 
-Static site, no build step. Default pilot model: `deepseek/deepseek-v4-flash` with
-`reasoning_effort: "none"`.
+Static site, no build step. Each pilot has its own free model (see the table above); every
+call uses `reasoning_effort: "none"`.

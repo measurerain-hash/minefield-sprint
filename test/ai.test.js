@@ -50,3 +50,20 @@ test("the heuristic avoids a mine even when it is shorter", () => {
     const picked = Ai.heuristic(g, "a", legal);
     assert.notEqual(picked.move, "right");
 });
+
+test("the weak fallback picks only from the legal moves", () => {
+    const legal = ["left", "right", "up"];
+    for (let i = 0; i < 20; i++) {
+        assert.ok(legal.includes(Ai.randomLegal(legal).move));
+    }
+    assert.equal(Ai.randomLegal([]).move, null);
+});
+
+test("each pilot gets its own strategy persona", () => {
+    const maverick = Ai.systemPrompt("maverick");
+    const cautious = Ai.systemPrompt("cautious");
+    assert.notEqual(maverick, cautious);
+    assert.match(maverick, /aggressive/i);
+    assert.match(cautious, /safety first/i);
+    assert.match(Ai.systemPrompt("unknown"), /aggressive/i); // safe default
+});
